@@ -1,0 +1,313 @@
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    font: 15px system-ui, sans-serif;
+    background: #f4f6fa;
+    color: #17233b
+}
+
+header,
+nav {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 16px 5%;
+    background: #fff;
+    border-bottom: 1px solid #dce2eb
+}
+
+header strong {
+    flex: 1;
+    font-size: 20px
+}
+
+main {
+    max-width: 1200px;
+    margin: 30px auto;
+    padding: 0 20px
+}
+
+h1 {
+    font-size: 28px
+}
+
+button,
+input {
+    font: inherit;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px
+}
+
+button {
+    background: #171717;
+    color: white;
+    cursor: pointer;
+}
+
+button.active {
+    background: #ffffff;
+    color: #171717;
+    border-color: #171717;
+}
+
+form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+    align-items: center
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    margin-top: 20px
+}
+
+td,
+th {
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid #e1e6ee
+}
+
+td button {
+    margin: 3px
+}
+
+td input {
+    width: 110px
+}
+
+.error {
+    color: #b42318
+}
+
+.login {
+    max-width: 420px;
+    background: white;
+    padding: 30px;
+    margin: 12vh auto;
+    border-radius: 12px
+}
+
+.login form {
+    flex-direction: column;
+    align-items: stretch
+}
+
+.stats {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap
+}
+
+article {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    flex: 1
+}
+
+.items {
+    width: 100%;
+    display: grid;
+    gap: 8px
+}
+
+.items label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: white;
+    padding: 8px
+}
+
+.items input {
+    width: 90px
+}
+
+nav {
+    flex-wrap: wrap
+}
+
+
+/* Панель добавления и редактирования товара */
+
+.product-panel {
+    background: white;
+    padding: 24px;
+    border: 1px solid #e1e6ee;
+    border-radius: 10px;
+    margin-bottom: 24px;
+}
+
+.product-panel h2 {
+    margin-top: 0;
+    margin-bottom: 20px;
+    font-size: 20px;
+}
+
+/* Форма товара */
+
+.product-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+    margin: 0;
+}
+
+.product-form label,
+.stock-form label,
+.search-panel label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.product-form input {
+    width: 100%;
+    background: #fff;
+    font-weight: normal;
+}
+
+.field-hint {
+    grid-column: 1 / -1;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+.form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+}
+
+/* Поиск товаров */
+
+.search-panel {
+    margin-bottom: 20px;
+}
+
+.product-search {
+    width: 100%;
+    max-width: 420px;
+    font-weight: normal;
+}
+
+/* Таблица товаров */
+
+.table-wrapper {
+    overflow-x: auto;
+    border: 1px solid #e1e6ee;
+    border-radius: 10px;
+    background: white;
+}
+
+.product-table {
+    margin-top: 0;
+}
+
+.product-table th {
+    background: #f8fafc;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.product-table td {
+    vertical-align: middle;
+    padding: 16px 12px;
+}
+
+.product-table td:last-child {
+    min-width: 260px;
+}
+
+.product-table td button {
+    margin: 0;
+}
+
+/* Индикаторы складских остатков */
+
+.stock-badge {
+    display: inline-block;
+    min-width: 40px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    text-align: center;
+    font-weight: 600;
+}
+
+.stock-normal {
+    background: #e8f5ec;
+    color: #237a42;
+}
+
+.stock-low {
+    background: #fdecec;
+    color: #b42318;
+}
+
+/* Управление остатками */
+
+.stock-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 14px 0 0;
+}
+
+.stock-form input {
+    width: 130px;
+    font-weight: normal;
+}
+
+.stock-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.stock-actions button {
+    font-size: 13px;
+    padding: 8px 10px;
+}
+
+.empty-message {
+    text-align: center;
+    color: #64748b;
+    padding: 20px;
+}
+
+/* Адаптация под небольшие экраны */
+
+@media (max-width: 900px) {
+    .product-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .product-form {
+        grid-template-columns: 1fr;
+    }
+
+    .product-panel {
+        padding: 16px;
+    }
+
+    .product-search {
+        max-width: 100%;
+    }
+}
