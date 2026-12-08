@@ -1,0 +1,99 @@
+enum Role {
+  ADMIN
+  MANAGER
+}
+
+enum OrderStatus {
+  NEW
+  COMPLETED
+  CANCELLED
+}
+
+type User {
+  id: ID!
+  username: String!
+  role: Role!
+  active: Boolean!
+}
+
+type Product {
+  id: ID!
+  sku: String!
+  name: String!
+  category: String!
+  price: Float!
+  stock: Int!
+  minimum: Int!
+}
+
+type OrderItem {
+  product_id: ID!
+  product_name: String!
+  quantity: Int!
+  price: Float!
+}
+
+type Order {
+  id: ID!
+  customer: String!
+  status: OrderStatus!
+  total: Float!
+  created_at: String!
+  items: [OrderItem!]!
+}
+
+type Movement {
+  id: ID!
+  product_id: ID!
+  product_name: String!
+  order_id: ID
+  change: Int!
+  reason: String!
+  created_at: String!
+}
+
+type AuthPayload {
+  token: String!
+  role: Role!
+  username: String!
+}
+
+input ProductInput {
+  sku: String!
+  name: String!
+  category: String!
+  price: Float!
+  minimum: Int!
+}
+
+input OrderItemInput {
+  product_id: ID!
+  quantity: Int!
+}
+
+input OrderInput {
+  customer: String!
+  items: [OrderItemInput!]!
+}
+
+type Query {
+  users: [User!]!
+  products: [Product!]!
+  movements: [Movement!]!
+  orders: [Order!]!
+  order(id: ID!): Order!
+}
+
+type Mutation {
+  login(username: String!, password: String!): AuthPayload!
+
+  createUser(username: String!, password: String!): User!
+  toggleUser(id: ID!): User!
+
+  createProduct(data: ProductInput!): Product!
+  updateProduct(id: ID!, data: ProductInput!): Product!
+  updateStock(id: ID!, change: Int!): Product!
+
+  createOrder(data: OrderInput!): Order!
+  updateOrder(id: ID!, status: OrderStatus!): Order!
+}

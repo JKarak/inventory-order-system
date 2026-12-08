@@ -14,29 +14,88 @@ function App() {
     [edit, D] = useState(null),
     [search, Q] = useState(""),
     [details, H] = useState(null);
-  async function api(path, method = "GET", body) {
-    const r = await fetch("/api/" + path, {
-      method,
+  async function api(query, variables = {}) {
+    const r = await fetch("/graphql", {
+      method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...(session ? { Authorization: "Bearer " + session.token } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      body: JSON.stringify({ query, variables }),
     });
+
     if (!r.ok) {
       if (r.status === 401) S(null);
-      const x = await r.json();
+      throw Error("Ошибка обращения к серверу");
+    }
+
+    const x = await r.json();
+
+    if (x.errors?.length) {
+      const error = x.errors[0];
+
+      if (error.extensions?.code === "UNAUTHENTICATED") {
+        S(null);
+      }
+
       throw Error(
-        typeof x.detail === "string" ? x.detail : "Проверьте введенные данные",
+        error.extensions?.code === "INTERNAL_SERVER_ERROR"
+          ? "Внутренняя ошибка сервера"
+          : error.message,
       );
     }
-    return r.json();
+
+    return x.data;
   }
   async function load() {
-    B(await api("products"));
-    O(await api("orders"));
-    M(await api("movements"));
-    if (session.role === "ADMIN") U(await api("users"));
+    const data = await api(`
+      query {
+        products {
+          id
+          sku
+          name
+          category
+          price
+          stock
+          minimum
+        }
+        orders {
+          id
+          customer
+          status
+          total
+          created_at
+        }
+        movements {
+          id
+          product_id
+          product_name
+          order_id
+          change
+          reason
+          created_at
+        }
+      }
+    `);
+
+    B(data.products);
+    O(data.orders);
+    M(data.movements);
+
+    if (session.role === "ADMIN") {
+      const employees = await api(`
+        query {
+          users {
+            id
+            username
+            role
+            active
+          }
+        }
+      `);
+
+      U(employees.users);
+    }
   }
   async function run(fn) {
     E("");
@@ -62,7 +121,20 @@ function App() {
         <h1>Склад и заказы</h1>
         <form
           onSubmit={form(async (f) => {
-            S(await api("login", "POST", f));
+            const data = await api(
+              `
+              mutation Login($username: String!, $password: String!) {
+                login(username: $username, password: $password) {
+                  token
+                  role
+                  username
+                }
+              }
+            `,
+              f,
+            );
+
+            S(data.login);
             P("Товары");
           })}
         >
@@ -78,9 +150,9 @@ function App() {
         {error && <p className="error">{error}</p>}
       </main>
     );
-  const mutate = (path, method, body) =>
+  const mutate = (query, variables) =>
     run(async () => {
-      await api(path, method, body);
+      await api(query, variables);
       await load();
     });
   return (
@@ -154,14 +226,35 @@ function App() {
                 className="product-form"
                 key={edit?.id || "new"}
                 onSubmit={form(async (f, el) => {
-                  await api(
-                    edit ? "products/" + edit.id : "products",
-                    edit ? "PUT" : "POST",
-                    {
-                      ...f,
-                      minimum: Number(f.minimum),
-                    },
-                  );
+                  const data = {
+                    ...f,
+                    price: Number(f.price),
+                    minimum: Number(f.minimum),
+                  };
+
+                  if (edit) {
+                    await api(
+                      `
+                mutation UpdateProduct($id: ID!, $data: ProductInput!) {
+                  updateProduct(id: $id, data: $data) {
+                    id
+                  }
+                }
+              `,
+                      { id: edit.id, data },
+                    );
+                  } else {
+                    await api(
+                      `
+                mutation CreateProduct($data: ProductInput!) {
+                  createProduct(data: $data) {
+                    id
+                  }
+                }
+              `,
+                      { data },
+                    );
+                  }
 
                   D(null);
                   el.reset();
@@ -336,9 +429,18 @@ function App() {
 
                               run(async () => {
                                 await api(
-                                  "products/" + p.id + "/stock",
-                                  "POST",
-                                  { change },
+                                  `
+                                    mutation UpdateStock($id: ID!, $change: Int!) {
+                                      updateStock(id: $id, change: $change) {
+                                        id
+                                        stock
+                                      }
+                                    }
+                                  `,
+                                  {
+                                    id: p.id,
+                                    change,
+                                  },
                                 );
 
                                 el.reset();
@@ -400,15 +502,28 @@ function App() {
 
             <form
               onSubmit={form(async (f, el) => {
-                await api("orders", "POST", {
-                  customer: f.customer,
-                  items: Object.entries(cart)
-                    .filter(([, q]) => Number(q) > 0)
-                    .map(([id, q]) => ({
-                      product_id: Number(id),
-                      quantity: Number(q),
-                    })),
-                });
+                await api(
+                  `
+                  mutation CreateOrder($data: OrderInput!) {
+                    createOrder(data: $data) {
+                      id
+                      status
+                      total
+                    }
+                  }
+                `,
+                  {
+                    data: {
+                      customer: f.customer,
+                      items: Object.entries(cart)
+                        .filter(([, q]) => Number(q) > 0)
+                        .map(([id, q]) => ({
+                          product_id: id,
+                          quantity: Number(q),
+                        })),
+                    },
+                  },
+                );
 
                 C({});
                 el.reset();
@@ -424,7 +539,7 @@ function App() {
               <div className="items">
                 {products.map((p) => (
                   <label key={p.id}>
-                    {p.name} - {p.price} ₽ (остаток {p.stock})
+                    {p.name} – {p.price} ₽ (остаток {p.stock})
                     <input
                       type="number"
                       min="0"
@@ -462,7 +577,7 @@ function App() {
               <tbody>
                 {orders.map((o) => (
                   <tr key={o.id}>
-                    <td>{o.id}</td>
+                    <td>{o.id.slice(-8).toUpperCase()}</td>
                     <td>{o.customer}</td>
                     <td>{o.total}</td>
 
@@ -479,7 +594,29 @@ function App() {
                     <td>
                       <button
                         onClick={() =>
-                          run(async () => H(await api("orders/" + o.id)))
+                          run(async () => {
+                            const data = await api(
+                              `
+            query GetOrder($id: ID!) {
+              order(id: $id) {
+                id
+                customer
+                status
+                total
+                items {
+                  product_id
+                  product_name
+                  quantity
+                  price
+                }
+              }
+            }
+          `,
+                              { id: o.id },
+                            );
+
+                            H(data.order);
+                          })
                         }
                       >
                         Состав
@@ -489,9 +626,20 @@ function App() {
                         <>
                           <button
                             onClick={() =>
-                              mutate("orders/" + o.id, "PATCH", {
-                                status: "COMPLETED",
-                              })
+                              mutate(
+                                `
+  mutation UpdateOrder($id: ID!, $status: OrderStatus!) {
+    updateOrder(id: $id, status: $status) {
+      id
+      status
+    }
+  }
+`,
+                                {
+                                  id: o.id,
+                                  status: "COMPLETED",
+                                },
+                              )
                             }
                           >
                             Завершить
@@ -499,9 +647,20 @@ function App() {
 
                           <button
                             onClick={() =>
-                              mutate("orders/" + o.id, "PATCH", {
-                                status: "CANCELLED",
-                              })
+                              mutate(
+                                `
+  mutation UpdateOrder($id: ID!, $status: OrderStatus!) {
+    updateOrder(id: $id, status: $status) {
+      id
+      status
+    }
+  }
+`,
+                                {
+                                  id: o.id,
+                                  status: "CANCELLED",
+                                },
+                              )
                             }
                           >
                             Отменить
@@ -516,12 +675,11 @@ function App() {
 
             {details && (
               <article>
-                <h2>Состав заказа №{details.order.id}</h2>
+                <h2>Состав заказа №{details.id.slice(-8).toUpperCase()}</h2>
 
                 {details.items.map((i) => (
-                  <p key={i.id}>
-                    {products.find((p) => p.id === i.product_id)?.name} -{" "}
-                    {i.quantity} шт. × {i.price} ₽
+                  <p key={i.product_id}>
+                    {i.product_name} – {i.quantity} шт. × {i.price} ₽
                   </p>
                 ))}
               </article>
@@ -542,7 +700,7 @@ function App() {
             <tbody>
               {moves.map((m) => (
                 <tr key={m.id}>
-                  <td>{products.find((p) => p.id === m.product_id)?.name}</td>
+                  <td>{m.product_name}</td>
                   <td>{m.change}</td>
                   <td>{m.reason}</td>
                   <td>{new Date(m.created_at).toLocaleString("ru-RU")}</td>
@@ -555,7 +713,17 @@ function App() {
           <>
             <form
               onSubmit={form(async (f, el) => {
-                await api("users", "POST", f);
+                await api(
+                  `
+  mutation CreateUser($username: String!, $password: String!) {
+    createUser(username: $username, password: $password) {
+      id
+      username
+    }
+  }
+`,
+                  f,
+                );
                 el.reset();
                 await load();
               })}
@@ -589,7 +757,19 @@ function App() {
                       {u.role === "MANAGER" && (
                         <button
                           onClick={() =>
-                            mutate("users/" + u.id + "/toggle", "POST")
+                            mutate(
+                              `
+  mutation ToggleUser($id: ID!) {
+    toggleUser(id: $id) {
+      id
+      active
+    }
+  }
+`,
+                              {
+                                id: u.id,
+                              },
+                            )
                           }
                         >
                           {u.active ? "Блокировать" : "Разблокировать"}

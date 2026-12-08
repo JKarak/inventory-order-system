@@ -1,30 +1,64 @@
 services:
   db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: shop
-      POSTGRES_USER: shop
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     volumes:
-      - data:/var/lib/postgresql/data
+      - mongo_data:/data/db
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U shop -d shop']
-      interval: 3s
-      timeout: 3s
-      retries: 20
+      test:
+        - CMD-SHELL
+        - >
+          mongosh --quiet --eval '
+          try {
+            quit(db.hello().isWritablePrimary ? 0 : 1)
+          } catch (e) {
+            quit(1)
+          }'
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  db-init:
+    image: mongo:8.0
+    depends_on:
+      db:
+        condition: service_started
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        until mongosh --host db --quiet --eval 'db.adminCommand({ ping: 1 })' > /dev/null 2>&1; do
+          sleep 2
+        done
+
+        mongosh --host db --quiet --eval '
+          try {
+            rs.status()
+          } catch (e) {
+            rs.initiate({
+              _id: "rs0",
+              members: [{ _id: 0, host: "db:27017" }]
+            })
+          }'
+
   api:
     build: ./backend
     environment:
-      DB_PASSWORD: ${DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      MONGO_URI: mongodb://db:27017/shop?replicaSet=rs0
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
   web:
     build: ./frontend
     ports:
-      - '127.0.0.1:8080:80'
-    depends_on: [api]
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+
 volumes:
-  data:
+  mongo_data:
