@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      JWT_SECRET: ci-test-secret-not-for-production
+      ADMIN_PASSWORD: TestAdminPassword12345
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and start application
+        run: docker compose up -d --build
+
+      - name: Run automated tests
+        run: |
+          docker compose exec -T \
+            -e "MONGO_URI=mongodb://db:27017/shop_test?replicaSet=rs0" \
+            api npm test
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v
